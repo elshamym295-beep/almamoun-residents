@@ -27,6 +27,9 @@ const field = (label, input, hint = '') => `<label class="field"><span>${h(label
 const inp = (name, val = '', attrs = '') => `<input name="${name}" value="${h(val)}" ${attrs}>`;
 const empty = (text, btn = '') => `<div class="empty"><p>${h(text)}</p>${btn}</div>`;
 const items = n => (n === 1 ? 'مبلغ واحد' : n === 2 ? 'مبلغين' : num(n) + ' مبالغ');
+const IN_APP = /AlmamounResidentsApp/.test(navigator.userAgent);
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const apkLink = (cls = 'link') => CONFIG.ANDROID_APK && !IN_APP && !IS_IOS ? `<a class="${cls}" href="${h(CONFIG.ANDROID_APK)}" target="_blank" rel="noopener">نزّل تطبيق أندرويد</a>` : '';
 const firstName = s => String(s || '').replace(/^(م\.|د\.|أ\.)\s*/, '').split(' ')[0];
 
 function derive(d) {
@@ -330,7 +333,7 @@ function pollsTab() {
 // ===================================================================
 function buildingView() {
   const d = D(), b = d.building;
-  const invite = `انضم لتطبيق ${CONFIG.APP_NAME} بتاع ${b.name}:\n${location.href.split('#')[0]}\nاعمل حساب واكتب كود العمارة: ${b.join_code}`;
+  const invite = `انضم لتطبيق ${CONFIG.APP_NAME} بتاع ${b.name}:\n${location.href.split('#')[0]}` + (CONFIG.ANDROID_APK ? `\nأو نزّل تطبيق أندرويد: ${CONFIG.ANDROID_APK}` : '') + `\nاعمل حساب واكتب كود العمارة: ${b.join_code}`;
   const pend = d.isAdmin && d.pending.length ? `<section class="card warn"><header><h3>طلبات انضمام</h3><small>${num(d.pending.length)}</small></header>
     <ul class="rows">${d.pending.map(m => `<li><span class="grow"><b>${h(m.full_name)}</b><small>${h(REL[m.relation] || '')} · ${h(ul(d.unitById[m.unit_id]))} · <span dir="ltr">${h(m.phone || '')}</span></small></span>
       <button class="btn sm ok" data-act="approve" data-id="${h(m.id)}">${icon('check')}وافق</button><button class="icon-btn" data-act="reject" data-id="${h(m.id)}" aria-label="ارفض">${icon('x')}</button></li>`).join('')}</ul></section>` : '';
@@ -639,7 +642,7 @@ function authView(mode = 'in') {
     ${field('الإيميل', inp('email', '', 'type="email" dir="ltr" required autocomplete="email"'))}
     ${field('الباسورد', inp('password', '', `type="password" dir="ltr" required minlength="6" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}"`))}
     <button class="btn primary block">${mode === 'up' ? 'اعمل الحساب' : 'ادخل'}</button>
-    ${mode === 'in' ? '<button type="button" class="link" id="forgot">نسيت الباسورد؟</button>' : ''}</form>`);
+    ${mode === 'in' ? '<button type="button" class="link" id="forgot">نسيت الباسورد؟</button>' : ''}</form>${apkLink()}`);
   app.querySelectorAll('.seg button').forEach(b => b.onclick = () => authView(b.dataset.m));
   app.querySelector('#forgot')?.addEventListener('click', async () => {
     const email = app.querySelector('[name=email]').value.trim();

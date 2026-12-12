@@ -12,5 +12,6 @@ export const CONFIG = {
   SUPABASE_ANON_KEY: 'sb_publishable_H6iAMD8Bc0KIfPwj-1SBqg_n1NvingM',
   CURRENCY: 'ج.م',
   COUNTRY_CODE: '20',          // كود مصر لروابط واتساب
+  ANDROID_APK: 'https://github.com/elshamym295-beep/almamoun-residents/releases/latest/download/almamoun-residents.apk',
   SUPABASE_LIB: 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm',
 };

@@ -1,0 +1,18 @@
+{
+  "name": "سكان المأمون — إدارة العمارة",
+  "short_name": "سكان المأمون",
+  "description": "إدارة العمارة واتحاد الملاك: الاشتراكات، المصروفات، الأعطال، الشات والتصويت.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F0EA",
+  "theme_color": "#A40019",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -359,6 +359,10 @@ grant execute on function request_join(text,uuid,text,text,text)               t
 grant execute on function cast_vote(uuid,int)                                   to authenticated;
 grant execute on function update_my_profile(uuid,text,text)                     to authenticated;
 
+-- ---------- صلاحيات الوصول للجداول (القواعد اللي فوق هي اللي بتحدد مين يشوف إيه) ----------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+
 -- ---------- التحديث اللحظي (الشات والإعلانات والأعطال) ----------
 do $$
 begin

@@ -1,5 +1,5 @@
 // بيخلّي التطبيق يفتح بسرعة ويشتغل حتى لو النت ضعيف (البيانات نفسها بتيجي من النت)
-const CACHE = 'sakan-v3';
+const CACHE = 'sakan-v4';
 const SHELL = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/db.js', 'js/ui.js', 'js/config.js',
   'icons/mark.svg', 'icons/icon.svg', 'icons/icon-192.png', 'manifest.webmanifest'];
 

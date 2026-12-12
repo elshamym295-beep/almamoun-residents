@@ -27,12 +27,20 @@ function onlineApi() {
       const { data: { session } } = await sb.auth.getSession();
       user = session?.user || null;
       if (!user) return { state: 'auth' };
-      const mine = must(await sb.from('members').select('*').eq('user_id', user.id));
+      const [mineR, platR] = await Promise.all([
+        sb.from('members').select('*').eq('user_id', user.id),
+        sb.rpc('is_platform_admin'),
+      ]);
+      const mine = must(mineR), platform = !platR.error && platR.data === true;
       const active = mine.filter(m => m.status === 'active');
-      if (!active.length) return { state: mine.length ? 'pending' : 'onboard', user, memberships: mine };
+      if (active.length) {
+        const names = must(await sb.from('buildings').select('id,name').in('id', active.map(m => m.building_id)));
+        active.forEach(m => (m.building_name = names.find(n => n.id === m.building_id)?.name || ''));
+      }
+      if (!active.length) return { state: platform ? 'platform' : mine.length ? 'pending' : 'onboard', user, platform, memberships: mine };
       member = active.find(m => m.building_id === bid) || active[0];
       bid = member.building_id; store.set('sakan-building', bid);
-      return { state: 'ready', user, member, memberships: active };
+      return { state: 'ready', user, member, platform, memberships: active };
     },
     async signIn(email, password) { must(await sb.auth.signInWithPassword({ email, password })); },
     async signUp(email, password, full_name, phone) {
@@ -43,6 +51,7 @@ function onlineApi() {
     async signOut() { await sb.auth.signOut(); member = null; },
     selectBuilding(id) { bid = id; store.set('sakan-building', id); },
     userMeta() { return user?.user_metadata || {}; },
+    userEmail() { return user?.email || ''; },
     async loadAll() {
       const q = t => sb.from(t).select('*').eq('building_id', bid);
       const [b, ...rest] = await Promise.all([
@@ -185,7 +194,7 @@ function demoApi() {
   if (!db || !db.building) { db = seed(); store.set(DEMO_KEY, db); }
   const save = () => store.set(DEMO_KEY, db);
   const persona = () => store.get('sakan-demo-persona') || 'admin';
-  const me = () => db.members.find(m => m.id === (persona() === 'admin' ? 'm-admin' : 'm-res'));
+  const me = () => db.members.find(m => m.id === (persona() === 'resident' ? 'm-res' : 'm-admin'));
   const clone = x => JSON.parse(JSON.stringify(x));
 
   return {
@@ -193,9 +202,13 @@ function demoApi() {
     persona,
     setPersona(p) { store.set('sakan-demo-persona', p); },
     reset() { db = seed(); save(); },
-    async boot() { return { state: 'ready', user: { id: me().user_id }, member: me(), memberships: [me()] }; },
+    async boot() {
+      const m = { ...me(), building_name: db.building.name };
+      return { state: 'ready', user: { id: m.user_id }, member: m, platform: persona() === 'platform', memberships: [m] };
+    },
     async signOut() { },
     userMeta() { return {}; },
+    userEmail() { return 'almamoun@example.com'; },
     async loadAll() {
       const out = clone(db);
       out.messages = out.messages.slice(-200);
@@ -237,6 +250,13 @@ function demoApi() {
         else db.votes.push({ id: uid(), poll_id: p.id, building_id: p.building_id, unit_id: m.unit_id, user_id: m.user_id, option: a.p_option, created_at: new Date().toISOString() });
         save(); return;
       }
+      if (name === 'platform_buildings') {
+        const b = db.building, act = db.members.filter(x => x.status === 'active');
+        return [{ id: b.id, name: b.name, address: b.address, join_code: b.join_code, monthly_fee: b.monthly_fee, created_at: b.created_at,
+          units: db.units.length, residents: act.length, pending: db.members.length - act.length, joined: true,
+          admins: act.filter(x => x.role === 'admin').map(x => ({ name: x.full_name, email: '', phone: x.phone })) }];
+      }
+      if (name.startsWith('platform_')) throw new Error('النسخة التجريبية فيها عمارة واحدة بس؛ ده بيشتغل في النسخة الأونلاين');
       if (name === 'update_my_profile') { Object.assign(m, { full_name: a.p_full_name, phone: a.p_phone }); save(); return; }
       throw new Error('مش متاحة في النسخة التجريبية');
     },

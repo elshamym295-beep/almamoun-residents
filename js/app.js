@@ -7,8 +7,9 @@ import {
 } from './ui.js';
 
 const app = document.getElementById('app');
-const ROUTES = [['home', 'الرئيسية', 'home'], ['money', 'الفلوس', 'money'], ['tickets', 'الأعطال', 'wrench'], ['talk', 'التواصل', 'chat'], ['building', 'العمارة', 'building']];
-const S = { boot: null, d: null, route: 'home', tab: { money: 'dues', talk: 'news', tickets: 'open' }, month: monthKey(), filter: 'all', unsub: null, last: '' };
+const BASE_ROUTES = [['home', 'الرئيسية', 'home'], ['money', 'الفلوس', 'money'], ['tickets', 'الأعطال', 'wrench'], ['talk', 'التواصل', 'chat'], ['building', 'العمارة', 'building']];
+const routes = () => (S.boot?.platform ? [...BASE_ROUTES, ['platform', 'المنصة', 'grid']] : BASE_ROUTES);
+const S = { boot: null, d: null, pb: null, route: 'home', tab: { money: 'dues', talk: 'news', tickets: 'open' }, month: monthKey(), filter: 'all', unsub: null, last: '' };
 
 const EXP_CATS = ['بواب', 'كهربا السلم', 'مية', 'نضافة', 'أسانسير', 'صيانة', 'أمن', 'أخرى'];
 const TICKET_CATS = ['أسانسير', 'كهربا', 'مية وصرف', 'نضافة', 'أمن', 'أخرى'];
@@ -72,13 +73,14 @@ function shell(body) {
     <div class="seg" role="group" aria-label="شوفها كـ">
       <button data-act="persona" data-p="admin" class="${api.persona() === 'admin' ? 'on' : ''}">مجلس الإدارة</button>
       <button data-act="persona" data-p="resident" class="${api.persona() === 'resident' ? 'on' : ''}">ساكن</button>
+      <button data-act="persona" data-p="platform" class="${api.persona() === 'platform' ? 'on' : ''}">المأمون</button>
     </div><button class="link" data-act="demo-reset">ابدأ من الأول</button></div>` : '';
   return `<header class="top">
     <a class="brand" href="#home"><img src="icons/mark.svg" alt="" width="44" height="19"><span><b>${h(CONFIG.APP_NAME)}</b><small>${h(d.building.name)}</small></span></a>
     <button class="me-chip" data-act="profile">${icon('user')}<span>${h(firstName(me.full_name))}</span>${d.isAdmin ? '<i>المجلس</i>' : ''}</button>
   </header>${demo}
   <div class="layout">
-    <nav class="nav" aria-label="الأقسام">${ROUTES.map(([r, t, ic]) => `<a href="#${r}" class="${S.route === r ? 'on' : ''}"${S.route === r ? ' aria-current="page"' : ''}>${icon(ic)}<span>${t}</span>${r === 'building' && d.isAdmin && d.pending.length ? `<b class="dot">${d.pending.length}</b>` : ''}</a>`).join('')}</nav>
+    <nav class="nav" aria-label="الأقسام">${routes().map(([r, t, ic]) => `<a href="#${r}" class="${S.route === r ? 'on' : ''}"${S.route === r ? ' aria-current="page"' : ''}>${icon(ic)}<span>${t}</span>${r === 'building' && d.isAdmin && d.pending.length ? `<b class="dot">${d.pending.length}</b>` : ''}</a>`).join('')}</nav>
     <main id="main" class="r-${S.route}">${body}</main>
   </div>`;
 }
@@ -359,7 +361,72 @@ function buildingView() {
         ${m.phone && m.id !== d.me?.id ? `<a class="icon-btn wa" href="${h(waLink(m.phone, ''))}" target="_blank" rel="noopener" aria-label="واتساب">${icon('wa')}</a>` : ''}</li>`).join('')}</ul></section>`;
 }
 
-const VIEWS = { home: homeView, money: moneyView, tickets: ticketsView, talk: talkView, building: buildingView };
+// ===================================================================
+//  لوحة المأمون (للشركة بس)
+// ===================================================================
+const presidentMsg = name => `أهلًا، علشان نفعّل لك إدارة ${name ? name + ' ' : 'عمارتك '}على تطبيق ${CONFIG.APP_NAME}:\n1) افتح التطبيق: ${location.href.split('#')[0]}` + (CONFIG.ANDROID_APK ? `\n   أو نزّل تطبيق أندرويد: ${CONFIG.ANDROID_APK}` : '') + `\n2) اعمل حساب جديد\n3) ابعتلنا الإيميل اللي سجّلت بيه، وإحنا هنضيفك رئيس لمجلس الإدارة.`;
+
+function platformBody() {
+  const list = S.pb || [];
+  return `<h1 class="page-t">لوحة المأمون</h1>
+    <p class="note">من هنا بتعمل العماير وتعيّن مجلس الإدارة. الصفحة دي للشركة بس، والسكان مش بيشوفوها. وإنت كمان مش بتشوف فلوس العماير ولا الشات بتاعها، غير لو ضفت نفسك في مجلسها.</p>
+    <div class="sum3 two"><div><span>العماير</span><b class="n">${num(list.length)}</b></div><div><span>السكان على التطبيق</span><b class="n">${num(sum(list, b => b.residents))}</b></div></div>
+    <div class="actions"><button class="btn primary" data-act="pb-new">${icon('plus')}عمارة جديدة</button>
+      <button class="btn" data-act="copy" data-text="${h(presidentMsg(''))}">${icon('copy')}رسالة لرئيس مجلس جديد</button></div>
+    ${list.length ? `<div class="grid">${list.map(b => `<article class="card pb">
+      <header><h3>${h(b.name)}</h3><span class="code-chip n" dir="ltr" title="كود انضمام السكان">${h(b.join_code)}</span></header>
+      ${b.address ? `<p class="muted">${h(b.address)}</p>` : ''}
+      <ul class="facts"><li><b class="n">${num(b.units)}</b><span>شقة</span></li><li><b class="n">${num(b.residents)}</b><span>على التطبيق</span></li><li><b class="n">${num(b.pending)}</b><span>مستني موافقة</span></li></ul>
+      <p class="lbl2">مجلس الإدارة</p>
+      ${(b.admins || []).length ? `<ul class="rows">${b.admins.map(a => `<li><span class="avatar">${h(firstName(a.name).slice(0, 1))}</span><span class="grow"><b>${h(a.name)}</b><small dir="ltr">${h(a.email || a.phone || '')}</small></span></li>`).join('')}</ul>`
+        : `<p class="note">لسه مفيش رئيس مجلس. ابعتله الرسالة، وأول ما يعمل حساب ضيفه بالإيميل بتاعه.</p>`}
+      <footer><span class="row-btns">
+        <button class="btn sm" data-act="pb-admin" data-id="${h(b.id)}" data-name="${h(b.name)}">${icon('user')}إضافة للمجلس</button>
+        ${(b.admins || []).length ? '' : `<button class="btn sm" data-act="copy" data-text="${h(presidentMsg(b.name))}">${icon('copy')}رسالة لرئيس المجلس</button>`}
+      </span><span class="row-btns">${b.joined ? `<button class="btn sm primary" data-act="pb-enter" data-id="${h(b.id)}">افتح العمارة</button>`
+        : `<button class="btn sm" data-act="pb-self" data-id="${h(b.id)}">ضيفني في المجلس</button>`}</span></footer></article>`).join('')}</div>`
+      : empty('لسه مفيش عماير. اعمل أول عمارة.', `<button class="btn primary" data-act="pb-new">${icon('plus')}عمارة جديدة</button>`)}`;
+}
+
+// شركة المأمون من غير ما تكون عضو في أي عمارة
+function platformStandalone() {
+  app.innerHTML = `<header class="top">
+    <a class="brand" href="#"><img src="icons/mark.svg" alt="" width="44" height="19"><span><b>${h(CONFIG.APP_NAME)}</b><small>لوحة المأمون</small></span></a>
+    <button class="me-chip" data-act="logout">${icon('out')}<span>خروج</span></button></header>
+    <main id="main" class="solo">${platformBody()}</main>`;
+}
+
+async function refreshPlatform() {
+  S.pb = await api.rpc('platform_buildings');
+  if (S.d) render(); else platformStandalone();
+}
+async function pAct(fn, ok) {
+  try { await fn(); if (ok) toast(ok); } catch (e) { toast(errText(e), true); return false; }
+  await refreshPlatform().catch(e => toast(errText(e), true));
+  return true;
+}
+
+function platformNewSheet() {
+  sheet('عمارة جديدة', `${field('اسم العمارة', inp('name', '', 'required placeholder="مثلًا: عمارة 305"'))}${field('العنوان', inp('address', '', 'placeholder="مثلًا: مدينة السادات — الحي السابع"'))}
+    <div class="two">${field('عدد الأدوار', inp('floors', '5', 'type="number" min="0" max="60" inputmode="numeric"'))}${field('شقق في الدور', inp('per', '2', 'type="number" min="0" max="20" inputmode="numeric"'))}</div>
+    ${field('الاشتراك الشهري', inp('fee', '', 'type="number" min="0" step="any" inputmode="decimal" placeholder="بالجنيه، وتقدر تغيّره بعدين"'))}
+    ${field('إيميل رئيس مجلس الإدارة', inp('email', '', 'type="email" dir="ltr" placeholder="اختياري"'), 'لازم يكون عامل حساب على التطبيق. لو لسه، سيبه فاضي وضيفه بعدين.')}
+    <p class="note">الشقق هتتعمل بأرقام زي 101 و102 و201، والمجلس يقدر يعدّلها.</p>`, {
+    submit: 'اعمل العمارة',
+    onSubmit: v => pAct(() => api.rpc('platform_create_building', { p_name: v.name.trim(), p_address: v.address || null, p_fee: +v.fee || 0, p_floors: +v.floors || 0, p_per_floor: +v.per || 0, p_admin_email: v.email.trim() || null }), 'العمارة اتعملت'),
+  });
+}
+
+function platformAdminSheet(id, name) {
+  sheet('إضافة لمجلس إدارة ' + name, `<p class="ask">اكتب الإيميل اللي رئيس المجلس (أو عضو المجلس) عمل بيه حسابه على التطبيق.</p>
+    ${field('الإيميل', inp('email', '', 'type="email" dir="ltr" required'))}
+    <p class="note">لو لسه ما عملش حساب، ابعتله «رسالة لرئيس المجلس» الأول.</p>`, {
+    submit: 'ضيفه',
+    onSubmit: v => pAct(() => api.rpc('platform_add_admin', { p_building: id, p_email: v.email.trim() }), 'اتضاف لمجلس الإدارة'),
+  });
+}
+
+const VIEWS = { home: homeView, money: moneyView, tickets: ticketsView, talk: talkView, building: buildingView, platform: platformBody };
 
 // ===================================================================
 //  النوافذ والأفعال
@@ -551,7 +618,7 @@ function buildingSheet() {
 
 function profileSheet() {
   const d = D(), me = d.me || {};
-  const switcher = (S.boot.memberships || []).length > 1 ? field('العمارة', `<select name="b">${S.boot.memberships.map(m => opt(m.building_id, m.building_id === d.building.id ? d.building.name : 'عمارة تانية', d.building.id)).join('')}</select>`) : '';
+  const switcher = (S.boot.memberships || []).length > 1 ? field('العمارة', `<select name="b">${S.boot.memberships.map(m => opt(m.building_id, m.building_name || (m.building_id === d.building.id ? d.building.name : 'عمارة تانية'), d.building.id)).join('')}</select>`) : '';
   sheet('حسابي', `${field('اسمك', inp('full_name', me.full_name || '', 'required'))}${field('موبايلك', inp('phone', me.phone || '', 'type="tel" dir="ltr"'))}
     ${switcher}<p class="note">${h(ul(d.myUnit))} · ${d.isAdmin ? 'مجلس الإدارة' : 'ساكن'}</p>`, {
     extra: MODE === 'online' ? `<button type="button" class="btn ghost" data-act="logout">${icon('out')}خروج</button>` : '',
@@ -604,6 +671,10 @@ const ACT = {
   approve: el => act(() => api.update('members', el.dataset.id, { status: 'active' }), 'اتقبل'),
   reject: async el => { if (await ask('هترفض طلب الانضمام ده؟', 'ارفض')) act(() => api.remove('members', el.dataset.id), 'اترفض'); },
   'b-edit': buildingSheet,
+  'pb-new': platformNewSheet,
+  'pb-admin': el => platformAdminSheet(el.dataset.id, el.dataset.name),
+  'pb-enter': el => { api.selectBuilding(el.dataset.id); start(); },
+  'pb-self': async el => { if (await pAct(() => api.rpc('platform_add_admin', { p_building: el.dataset.id, p_email: api.userEmail() }), 'اتضفت لمجلس الإدارة')) { api.selectBuilding(el.dataset.id); start(); } },
   'unit-new': () => unitSheet(),
   unit: el => unitSheet(el.dataset.id),
   'unit-del': async el => { if (await ask('هتمسح الشقة وكل مطالباتها؟', 'امسح')) { closeSheet(); act(() => api.remove('units', el.dataset.id), 'اتمسحت'); } },
@@ -663,12 +734,16 @@ function authView(mode = 'in') {
 }
 
 function onboardView() {
-  const meta = api.userMeta();
-  app.innerHTML = gate(`<p class="ask">أهلًا ${h(meta.full_name || '')}! إنت عايز تعمل إيه؟</p>
-    <div class="choice"><button class="btn primary block" id="j">عندي كود عمارة</button><button class="btn block" id="c">أنا من مجلس الإدارة وعايز أضيف عمارتنا</button></div>
+  const meta = api.userMeta(), email = api.userEmail();
+  app.innerHTML = gate(`<p class="ask">أهلًا ${h(meta.full_name || '')}!</p>
+    <div class="choice"><button class="btn primary block" id="j">عندي كود عمارة (أنا ساكن)</button></div>
+    <div class="note-box"><b>رئيس مجلس الإدارة؟</b><p>ابعت الإيميل ده لشركة المأمون، وهي هتضيفك مسؤول عن عمارتك:</p>
+      <p class="mail" dir="ltr">${h(email)}</p>
+      <div class="row-btns"><button class="btn sm" data-act="copy" data-text="${h(email)}">${icon('copy')}نسخ الإيميل</button>
+      <button class="btn sm" id="r">${icon('refresh')}اتضفت؟ اتأكد</button></div></div>
     <button class="link" data-act="logout">خروج</button>`);
   app.querySelector('#j').onclick = joinView;
-  app.querySelector('#c').onclick = createView;
+  app.querySelector('#r').onclick = start;
 }
 
 function joinView() {
@@ -696,25 +771,6 @@ function joinView() {
   };
 }
 
-function createView() {
-  const meta = api.userMeta();
-  app.innerHTML = gate(`<form id="cb" novalidate>${field('اسم العمارة', inp('name', '', 'required placeholder="مثلًا: عمارة 305"'))}${field('العنوان', inp('address', ''))}
-    <div class="two">${field('عدد الأدوار', inp('floors', '5', 'type="number" min="0" max="60" inputmode="numeric"'))}${field('شقق في الدور', inp('per', '2', 'type="number" min="0" max="20" inputmode="numeric"'))}</div>
-    ${field('الاشتراك الشهري', inp('fee', '', 'type="number" min="0" step="any" inputmode="decimal" placeholder="بالجنيه"'))}
-    <div class="two">${field('اسمك', inp('fname', meta.full_name || '', 'required'))}${field('موبايلك', inp('phone', meta.phone || '', 'type="tel" dir="ltr"'))}</div>
-    <p class="note">الشقق هتتعمل بأرقام زي 101 و102 و201… وتقدر تعدّلها بعدين.</p>
-    <button class="btn primary block">أنشئ العمارة</button></form><button class="link" id="back">رجوع</button>`);
-  app.querySelector('#back').onclick = onboardView;
-  app.querySelector('#cb').onsubmit = async e => {
-    e.preventDefault(); const v = Object.fromEntries(new FormData(e.target));
-    if (!v.name.trim() || !v.fname.trim()) return toast('اكتب اسم العمارة واسمك', true);
-    try {
-      const id = await api.rpc('create_building', { p_name: v.name.trim(), p_address: v.address || null, p_fee: +v.fee || 0, p_floors: +v.floors || 0, p_per_floor: +v.per || 0, p_full_name: v.fname.trim(), p_phone: v.phone || null });
-      api.selectBuilding(id); toast('العمارة اتعملت'); start();
-    } catch (err) { toast(errText(err), true); }
-  };
-}
-
 function pendingView() {
   app.innerHTML = gate(`<p class="ask">طلب انضمامك وصل لمجلس الإدارة. أول ما يوافقوا هتقدر تدخل.</p>
     <button class="btn primary block" id="r">${icon('refresh')}اتأكد تاني</button><button class="btn block" id="o">عندي كود عمارة تانية</button><button class="link" data-act="logout">خروج</button>`);
@@ -725,7 +781,10 @@ function pendingView() {
 // ===================================================================
 //  التشغيل
 // ===================================================================
-async function refresh() { const d = await api.loadAll(); derive(d); S.d = d; render(); }
+async function refresh() {
+  const [d, pb] = await Promise.all([api.loadAll(), S.boot?.platform ? api.rpc('platform_buildings').catch(() => S.pb || []) : null]);
+  derive(d); S.d = d; if (pb) S.pb = pb; render();
+}
 
 let liveTimer;
 async function start() {
@@ -736,6 +795,7 @@ async function start() {
     if (S.boot.state === 'auth') return authView();
     if (S.boot.state === 'onboard') return onboardView();
     if (S.boot.state === 'pending') return pendingView();
+    if (S.boot.state === 'platform') { S.pb = await api.rpc('platform_buildings'); return platformStandalone(); }
     await refresh();
     S.unsub = api.subscribe(['messages', 'announcements', 'tickets'], () => { clearTimeout(liveTimer); liveTimer = setTimeout(() => refresh().catch(() => { }), 400); });
   } catch (e) {
@@ -745,13 +805,13 @@ async function start() {
 
 function route() {
   const r = location.hash.slice(1);
-  S.route = ROUTES.some(x => x[0] === r) ? r : 'home';
+  S.route = routes().some(x => x[0] === r) ? r : 'home';
   render();
 }
 window.addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.d && MODE === 'online') refresh().catch(() => { }); });
 
-S.route = ROUTES.some(x => x[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'home';
+S.route = ['home', 'money', 'tickets', 'talk', 'building', 'platform'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
 start();
 
 try {
